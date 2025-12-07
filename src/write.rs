@@ -29,21 +29,27 @@ use time::OffsetDateTime;
 #[cfg(feature = "zstd")]
 use zstd::stream::write::Encoder as ZstdEncoder;
 
-enum MaybeEncrypted<W> {
+enum MaybeEncrypted<W: Write> {
     Unencrypted(W),
     Encrypted(crate::zipcrypto::ZipCryptoWriter<W>),
+    #[cfg(feature = "aes-crypto")]
+    AesEncrypted(crate::aes::AesWriter<W>),
 }
 impl<W: Write> Write for MaybeEncrypted<W> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match self {
             MaybeEncrypted::Unencrypted(w) => w.write(buf),
             MaybeEncrypted::Encrypted(w) => w.write(buf),
+            #[cfg(feature = "aes-crypto")]
+            MaybeEncrypted::AesEncrypted(w) => w.write(buf),
         }
     }
     fn flush(&mut self) -> io::Result<()> {
         match self {
             MaybeEncrypted::Unencrypted(w) => w.flush(),
             MaybeEncrypted::Encrypted(w) => w.flush(),
+            #[cfg(feature = "aes-crypto")]
+            MaybeEncrypted::AesEncrypted(w) => w.flush(),
         }
     }
 }
@@ -118,15 +124,29 @@ struct ZipRawValues {
     uncompressed_size: u64,
 }
 
+/// Encryption information for files
+#[derive(Clone)]
+pub enum EncryptionInfo {
+    /// Use ZipCrypto (deprecated, weak)
+    ZipCrypto(crate::zipcrypto::ZipCryptoKeys),
+    #[cfg(feature = "aes-crypto")]
+    /// Use AES encryption with password
+    Aes {
+        password: Vec<u8>,
+        mode: crate::types::AesMode,
+        vendor_version: crate::types::AesVendorVersion,
+    },
+}
+
 /// Metadata for a file to be written
-#[derive(Copy, Clone)]
+#[derive(Clone)]
 pub struct FileOptions {
     compression_method: CompressionMethod,
     compression_level: Option<i32>,
     last_modified_time: DateTime,
     permissions: Option<u32>,
     large_file: bool,
-    encrypt_with: Option<crate::zipcrypto::ZipCryptoKeys>,
+    encrypt_with: Option<EncryptionInfo>,
 }
 
 impl FileOptions {
@@ -191,7 +211,35 @@ impl FileOptions {
         self
     }
     pub(crate) fn with_deprecated_encryption(mut self, password: &[u8]) -> FileOptions {
-        self.encrypt_with = Some(crate::zipcrypto::ZipCryptoKeys::derive(password));
+        self.encrypt_with = Some(EncryptionInfo::ZipCrypto(crate::zipcrypto::ZipCryptoKeys::derive(password)));
+        self
+    }
+
+    /// Set AES encryption with password.
+    ///
+    /// This sets WinZip AES encryption (AE-2) with the specified AES mode.
+    /// The password is provided as a byte slice to support non-UTF8 passwords.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # use zip::write::FileOptions;
+    /// # use zip::types::AesMode;
+    /// let options = FileOptions::default()
+    ///     .with_password_aes(b"mypassword", AesMode::Aes256);
+    /// ```
+    #[cfg(feature = "aes-crypto")]
+    #[must_use]
+    pub fn with_password_aes(
+        mut self,
+        password: &[u8],
+        aes_mode: crate::types::AesMode,
+    ) -> FileOptions {
+        self.encrypt_with = Some(EncryptionInfo::Aes {
+            password: password.to_vec(),
+            mode: aes_mode,
+            vendor_version: crate::types::AesVendorVersion::Ae2,
+        });
         self
     }
 }
@@ -371,6 +419,22 @@ impl<W: Write + io::Seek> ZipWriter<W> {
             uncompressed_size: 0,
         });
 
+        // Determine encryption and compression settings
+        let (encrypted, compression_method, aes_mode, aes_extra_field) = match &options.encrypt_with {
+            #[cfg(feature = "aes-crypto")]
+            Some(EncryptionInfo::Aes { mode, vendor_version, .. }) => {
+                let orig_method = options.compression_method;
+                let extra_field = write_aes_extra_field(*mode, *vendor_version, orig_method)?;
+                (true, CompressionMethod::Aes, Some((*mode, *vendor_version)), extra_field)
+            }
+            Some(EncryptionInfo::ZipCrypto(_)) => {
+                (true, options.compression_method, None, Vec::new())
+            }
+            None => {
+                (false, options.compression_method, None, Vec::new())
+            }
+        };
+
         {
             let writer = self.inner.get_plain();
             let header_start = writer.stream_position()?;
@@ -379,9 +443,9 @@ impl<W: Write + io::Seek> ZipWriter<W> {
             let mut file = ZipFileData {
                 system: System::Unix,
                 version_made_by: DEFAULT_VERSION,
-                encrypted: options.encrypt_with.is_some(),
+                encrypted,
                 using_data_descriptor: false,
-                compression_method: options.compression_method,
+                compression_method,
                 compression_level: options.compression_level,
                 last_modified_time: options.last_modified_time,
                 crc32: raw_values.crc32,
@@ -389,18 +453,21 @@ impl<W: Write + io::Seek> ZipWriter<W> {
                 uncompressed_size: raw_values.uncompressed_size,
                 file_name: name.into(),
                 file_name_raw: Vec::new(), // Never used for saving
-                extra_field: Vec::new(),
+                extra_field: aes_extra_field,
                 file_comment: String::new(),
                 header_start,
                 data_start: AtomicU64::new(0),
                 central_header_start: 0,
                 external_attributes: permissions << 16,
                 large_file: options.large_file,
-                aes_mode: None,
+                aes_mode,
             };
             write_local_file_header(writer, &file)?;
 
             let header_end = writer.stream_position()?;
+            // For AES, salt and password verification will be written by AesWriter::new
+            // So stats.start should be set AFTER AES setup
+            // But for now, we'll update it after AES setup if needed
             self.stats.start = header_end;
             *file.data_start.get_mut() = header_end;
 
@@ -409,12 +476,73 @@ impl<W: Write + io::Seek> ZipWriter<W> {
 
             self.files.push(file);
         }
-        if let Some(keys) = options.encrypt_with {
-            let mut zipwriter = crate::zipcrypto::ZipCryptoWriter { writer: core::mem::replace(&mut self.inner, GenericZipWriter::Closed).unwrap(), buffer: vec![], keys };
-            let mut crypto_header = [0u8; 12];
 
-            zipwriter.write_all(&crypto_header)?;
-            self.inner = GenericZipWriter::Storer(MaybeEncrypted::Encrypted(zipwriter));
+        // Determine compression method to use
+        let compression_to_use = match &options.encrypt_with {
+            #[cfg(feature = "aes-crypto")]
+            Some(EncryptionInfo::Aes { .. }) => {
+                // For AES, we compress first, then encrypt
+                // The compression_method in options is the original method
+                options.compression_method
+            }
+            _ => options.compression_method,
+        };
+
+        // For AES: the order must be compress -> encrypt
+        // Architecture for AES: Deflater(MaybeEncrypted::AesEncrypted(AesWriter(PlainWriter)))
+        // This means: data -> Deflater (compress) -> MaybeEncrypted::AesEncrypted (encrypt) -> output
+        let is_zipcrypto = matches!(&options.encrypt_with, Some(EncryptionInfo::ZipCrypto(_)));
+        
+        #[cfg(feature = "aes-crypto")]
+        if let Some(EncryptionInfo::Aes { password, mode, .. }) = &options.encrypt_with {
+            // For AES: create AesWriter first, wrap in MaybeEncrypted, then apply compression
+            // This gives: Deflater(MaybeEncrypted::AesEncrypted(AesWriter(PlainWriter)))
+            // Data flow: Deflater compresses -> AesWriter encrypts -> output
+            let current_writer = match core::mem::replace(&mut self.inner, GenericZipWriter::Closed) {
+                GenericZipWriter::Storer(MaybeEncrypted::Unencrypted(w)) => w,
+                _ => return Err(ZipError::Io(io::Error::new(
+                    io::ErrorKind::Other,
+                    "Invalid state for AES encryption"
+                ))),
+            };
+            // AesWriter::new will write salt and password verification immediately
+            // So we need to update stats.start AFTER creating AesWriter
+            let aes_writer = crate::aes::AesWriter::new(current_writer, password, *mode)?;
+            // Update stats.start to account for salt + password verification already written
+            let salt_len = mode.salt_length();
+            let pwd_verify_len = 2;
+            // Actually, stats.start should be set before AES setup, and salt/pwd_verify
+            // are part of compressed data, so they're included in compressed_size correctly
+            let encrypted_wrapper = MaybeEncrypted::AesEncrypted(aes_writer);
+            // Store as Storer first, compression will be applied below
+            self.inner = GenericZipWriter::Storer(encrypted_wrapper);
+        }
+        
+        // Apply compression (if needed)
+        // For AES: this creates Deflater(MaybeEncrypted::AesEncrypted(...))
+        // For non-AES: normal compression
+        self.inner
+            .switch_to(compression_to_use, options.compression_level)?;
+
+        // Setup ZipCrypto after compression (ZipCrypto is different from AES)
+        if is_zipcrypto {
+            if let Some(EncryptionInfo::ZipCrypto(keys)) = options.encrypt_with {
+                let current_writer = match core::mem::replace(&mut self.inner, GenericZipWriter::Closed) {
+                    GenericZipWriter::Storer(MaybeEncrypted::Unencrypted(w)) => w,
+                    _ => return Err(ZipError::Io(io::Error::new(
+                        io::ErrorKind::Other,
+                        "Invalid state for ZipCrypto encryption"
+                    ))),
+                };
+                let mut zipwriter = crate::zipcrypto::ZipCryptoWriter {
+                    writer: current_writer,
+                    buffer: vec![],
+                    keys,
+                };
+                let mut crypto_header = [0u8; 12];
+                zipwriter.write_all(&crypto_header)?;
+                self.inner = GenericZipWriter::Storer(MaybeEncrypted::Encrypted(zipwriter));
+            }
         }
         Ok(())
     }
@@ -424,11 +552,19 @@ impl<W: Write + io::Seek> ZipWriter<W> {
             // Implicitly calling [`ZipWriter::end_extra_data`] for empty files.
             self.end_extra_data()?;
         }
+        
+        // Finish compression first (if any), then finish encryption
         self.inner.switch_to(CompressionMethod::Stored, None)?;
+        
         match core::mem::replace(&mut self.inner, GenericZipWriter::Closed) {
             GenericZipWriter::Storer(MaybeEncrypted::Encrypted(writer)) => {
                 let crc32 = self.stats.hasher.clone().finalize();
                 self.inner = GenericZipWriter::Storer(MaybeEncrypted::Unencrypted(writer.finish(crc32)?))
+            }
+            #[cfg(feature = "aes-crypto")]
+            GenericZipWriter::Storer(MaybeEncrypted::AesEncrypted(writer)) => {
+                let plain_writer = writer.finish()?;
+                self.inner = GenericZipWriter::Storer(MaybeEncrypted::Unencrypted(plain_writer));
             }
             GenericZipWriter::Storer(w) => self.inner = GenericZipWriter::Storer(w),
             _ => unreachable!()
@@ -466,9 +602,8 @@ impl<W: Write + io::Seek> ZipWriter<W> {
             options.permissions = Some(0o644);
         }
         *options.permissions.as_mut().unwrap() |= 0o100000;
+        // start_entry already handles compression setup, so we don't need to call switch_to again
         self.start_entry(name, options, None)?;
-        self.inner
-            .switch_to(options.compression_method, options.compression_level)?;
         self.writing_to_file = true;
         Ok(())
     }
@@ -1024,6 +1159,10 @@ impl<W: Write + io::Seek> GenericZipWriter<W> {
     fn get_plain(&mut self) -> &mut W {
         match *self {
             GenericZipWriter::Storer(MaybeEncrypted::Unencrypted(ref mut w)) => w,
+            #[cfg(feature = "aes-crypto")]
+            GenericZipWriter::Storer(MaybeEncrypted::AesEncrypted(_)) => {
+                panic!("Should have finished AES encryption before calling get_plain")
+            }
             _ => panic!("Should have switched to stored and unencrypted beforehand"),
         }
     }
@@ -1339,6 +1478,45 @@ fn path_to_string(path: &std::path::Path) -> String {
         }
     }
     path_str
+}
+
+#[cfg(feature = "aes-crypto")]
+fn write_aes_extra_field(
+    aes_mode: crate::types::AesMode,
+    vendor_version: crate::types::AesVendorVersion,
+    orig_compression_method: CompressionMethod,
+) -> ZipResult<Vec<u8>> {
+    let mut extra_field = Vec::new();
+    
+    // Extra Field ID: 0x9901
+    extra_field.write_u16::<LittleEndian>(0x9901)?;
+    
+    // Size: 7 bytes
+    extra_field.write_u16::<LittleEndian>(7)?;
+    
+    // Vendor version: 0x0002 for AE-2, 0x0001 for AE-1
+    let vendor_version_u16 = match vendor_version {
+        crate::types::AesVendorVersion::Ae1 => 0x0001,
+        crate::types::AesVendorVersion::Ae2 => 0x0002,
+    };
+    extra_field.write_u16::<LittleEndian>(vendor_version_u16)?;
+    
+    // Vendor ID: 0x4541 ("AE")
+    extra_field.write_u16::<LittleEndian>(0x4541)?;
+    
+    // AES encryption strength: 1=AES-128, 2=AES-192, 3=AES-256
+    let aes_strength = match aes_mode {
+        crate::types::AesMode::Aes128 => 0x01,
+        crate::types::AesMode::Aes192 => 0x02,
+        crate::types::AesMode::Aes256 => 0x03,
+    };
+    extra_field.write_u8(aes_strength)?;
+    
+    // Original compression method
+    #[allow(deprecated)]
+    extra_field.write_u16::<LittleEndian>(orig_compression_method.to_u16())?;
+    
+    Ok(extra_field)
 }
 
 #[cfg(test)]

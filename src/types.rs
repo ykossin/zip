@@ -430,10 +430,11 @@ impl ZipFileData {
 
     pub fn version_needed(&self) -> u16 {
         // higher versions matched first
-        match (self.zip64_extension(), self.compression_method) {
+        match (self.zip64_extension(), self.compression_method, self.aes_mode) {
             #[cfg(feature = "bzip2")]
-            (_, crate::compression::CompressionMethod::Bzip2) => 46,
-            (true, _) => 45,
+            (_, crate::compression::CompressionMethod::Bzip2, _) => 46,
+            (_, crate::compression::CompressionMethod::Aes, _) => 50,
+            (true, _, _) => 45,
             _ => 20,
         }
     }

@@ -1,4 +1,4 @@
-//! Implementation of the AES decryption for zip files.
+//! Implementation of the AES encryption and decryption for zip files.
 //!
 //! This was implemented according to the [WinZip specification](https://www.winzip.com/win/en/aes_info.html).
 //! Note that using CRC with AES depends on the used encryption specification, AE-1 or AE-2.
@@ -9,7 +9,10 @@ use crate::types::AesMode;
 use constant_time_eq::constant_time_eq;
 use hmac::{Hmac, Mac};
 use sha1::Sha1;
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
+
+#[cfg(feature = "getrandom")]
+use getrandom::getrandom;
 
 /// The length of the password verifcation value in bytes
 const PWD_VERIFY_LENGTH: usize = 2;
@@ -181,5 +184,105 @@ impl<R: Read> AesReaderValid<R> {
     /// Consumes this decoder, returning the underlying reader.
     pub fn into_inner(self) -> R {
         self.reader
+    }
+}
+
+/// A writer for AES encrypted files.
+///
+/// This writer generates a salt, derives keys using PBKDF2,
+/// encrypts data using AES-CTR, and computes HMAC-SHA1 on the ciphertext.
+pub struct AesWriter<W: Write> {
+    writer: W,
+    aes_mode: AesMode,
+    cipher: Box<dyn aes_ctr::AesCipher>,
+    hmac: Hmac<Sha1>,
+    salt: Vec<u8>,
+}
+
+impl<W: Write> AesWriter<W> {
+    /// Create a new AesWriter with the given password and AES mode.
+    ///
+    /// This will generate a random salt and derive keys using PBKDF2.
+    pub fn new(writer: W, password: &[u8], aes_mode: AesMode) -> io::Result<Self> {
+        let salt_length = aes_mode.salt_length();
+        let key_length = aes_mode.key_length();
+        
+        // Generate random salt
+        #[cfg(feature = "getrandom")]
+        let mut salt = vec![0u8; salt_length];
+        #[cfg(feature = "getrandom")]
+        getrandom(&mut salt).map_err(|e| io::Error::new(
+            io::ErrorKind::Other,
+            format!("Failed to generate random salt: {}", e),
+        ))?;
+        #[cfg(not(feature = "getrandom"))]
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "getrandom feature is required for AES encryption",
+        ));
+
+        // Derive keys using PBKDF2
+        let derived_key_len = 2 * key_length + PWD_VERIFY_LENGTH;
+        let mut derived_key = vec![0u8; derived_key_len];
+        pbkdf2::pbkdf2::<Hmac<Sha1>>(password, &salt, ITERATION_COUNT, &mut derived_key);
+        
+        let decrypt_key = &derived_key[0..key_length];
+        let hmac_key = &derived_key[key_length..key_length * 2];
+        let pwd_verify = &derived_key[derived_key_len - 2..];
+
+        let cipher = cipher_from_mode(aes_mode, decrypt_key);
+        let hmac = Hmac::<Sha1>::new_from_slice(hmac_key)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+
+        let mut writer = Self {
+            writer,
+            aes_mode,
+            cipher,
+            hmac,
+            salt,
+        };
+
+        // Write salt and password verification value
+        writer.writer.write_all(&writer.salt)?;
+        writer.writer.write_all(pwd_verify)?;
+
+        Ok(writer)
+    }
+
+    /// Get the salt that was generated for this encryption.
+    pub fn salt(&self) -> &[u8] {
+        &self.salt
+    }
+
+    /// Finish writing and append the authentication code.
+    ///
+    /// This must be called after all data has been written.
+    pub fn finish(mut self) -> io::Result<W> {
+        // Compute HMAC-SHA1-80 (first 10 bytes of HMAC-SHA1)
+        let auth_code = &self.hmac.finalize().into_bytes()[0..AUTH_CODE_LENGTH];
+        self.writer.write_all(auth_code)?;
+        self.writer.flush()?;
+        Ok(self.writer)
+    }
+}
+
+impl<W: Write> Write for AesWriter<W> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        // Make a copy of the buffer to encrypt
+        let mut encrypted_buf = buf.to_vec();
+        
+        // Encrypt in place
+        self.cipher.crypt_in_place(&mut encrypted_buf);
+        
+        // Update HMAC with encrypted data (as per WinZip spec)
+        self.hmac.update(&encrypted_buf);
+        
+        // Write encrypted data
+        self.writer.write_all(&encrypted_buf)?;
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.writer.flush()
     }
 }
