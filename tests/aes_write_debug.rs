@@ -25,32 +25,13 @@ fn debug_aes_write_read() {
     
     println!("Archive size: {} bytes", buf.len());
     
-    // Print first 100 bytes in hex
-    println!("First 100 bytes:");
-    for (i, chunk) in buf.iter().take(100).enumerate() {
-        if i % 16 == 0 {
-            print!("\n{:04x}: ", i);
-        }
-        print!("{:02x} ", chunk);
-    }
-    println!();
-    
-    // Read back
+    // Read back - try by_index_decrypt directly
     let cursor = Cursor::new(buf.clone());
     let mut archive = ZipArchive::new(cursor).unwrap();
     println!("Archive has {} files", archive.len());
     
-    let compressed_size;
-    let uncompressed_size;
-    {
-        let file_entry = archive.by_index(0).unwrap();
-        compressed_size = file_entry.compressed_size();
-        uncompressed_size = file_entry.size();
-        println!("File: {}, compressed_size: {}, uncompressed_size: {}", 
-                 file_entry.name(), compressed_size, uncompressed_size);
-    }
-    
-    let result = archive.by_name_decrypt("test.txt", password);
+    println!("Attempting to decrypt with password using by_index_decrypt...");
+    let result = archive.by_index_decrypt(0, password);
     match result {
         Ok(Ok(mut file)) => {
             let mut read_content = Vec::new();
@@ -58,11 +39,11 @@ fn debug_aes_write_read() {
             println!("Successfully read: {:?}", read_content);
             assert_eq!(read_content, content);
         }
-        Ok(Err(_)) => {
-            panic!("Password validation failed");
+        Ok(Err(e)) => {
+            panic!("Password validation failed: {:?}", e);
         }
         Err(e) => {
-            panic!("Error: {:?}", e);
+            panic!("Error reading file: {:?}", e);
         }
     }
 }

@@ -1,0 +1,168 @@
+warning: type `ZipCryptoKeys` is more private than the item `EncryptionInfo::ZipCrypto::0`
+   --> src/write.rs:131:15
+    |
+131 |     ZipCrypto(crate::zipcrypto::ZipCryptoKeys),
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `EncryptionInfo::ZipCrypto::0` is reachable at visibility `pub`
+    |
+note: but type `ZipCryptoKeys` is only usable at visibility `pub(crate)`
+   --> src/zipcrypto.rs:10:1
+    |
+ 10 | pub(crate) struct ZipCryptoKeys {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+warning: fields `aes_mode` and `salt` are never read
+   --> src/aes.rs:200:5
+    |
+198 | pub struct AesWriter<W: Write> {
+    |            --------- fields in this struct
+199 |     writer: W,
+200 |     aes_mode: AesMode,
+    |     ^^^^^^^^
+...
+203 |     salt: Vec<u8>,
+    |     ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `salt` is never used
+   --> src/aes.rs:257:12
+    |
+206 | impl<W: Write> AesWriter<W> {
+    | --------------------------- method in this implementation
+...
+257 |     pub fn salt(&self) -> &[u8] {
+    |            ^^^^
+
+warning: eliding a lifetime that's named elsewhere is confusing
+    --> src/read.rs:1034:31
+     |
+1033 |     reader: &'a mut R,
+     |              -- the lifetime is named here
+1034 | ) -> ZipResult<Option<ZipFile<'_>>> {
+     |                               ^^ the same lifetime is elided here
+     |
+     = help: the same lifetime is referred to in inconsistent ways, making the signature confusing
+     = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default
+help: consistently use `'a`
+     |
+1034 - ) -> ZipResult<Option<ZipFile<'_>>> {
+1034 + ) -> ZipResult<Option<ZipFile<'a>>> {
+     |
+
+warning: missing documentation for a variant
+   --> src/types.rs:456:5
+    |
+456 |     Aes128,
+    |     ^^^^^^
+    |
+note: the lint level is defined here
+   --> src/lib.rs:25:9
+    |
+ 25 | #![warn(missing_docs)]
+    |         ^^^^^^^^^^^^
+
+warning: missing documentation for a variant
+   --> src/types.rs:457:5
+    |
+457 |     Aes192,
+    |     ^^^^^^
+
+warning: missing documentation for a variant
+   --> src/types.rs:458:5
+    |
+458 |     Aes256,
+    |     ^^^^^^
+
+warning: missing documentation for a method
+   --> src/types.rs:463:5
+    |
+463 |     pub fn salt_length(&self) -> usize {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: missing documentation for a method
+   --> src/types.rs:467:5
+    |
+467 |     pub fn key_length(&self) -> usize {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: missing documentation for a struct field
+   --> src/write.rs:135:9
+    |
+135 |         password: Vec<u8>,
+    |         ^^^^^^^^^^^^^^^^^
+
+warning: missing documentation for a struct field
+   --> src/write.rs:136:9
+    |
+136 |         mode: crate::types::AesMode,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: missing documentation for a struct field
+   --> src/write.rs:137:9
+    |
+137 |         vendor_version: crate::types::AesVendorVersion,
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `zip` (lib) generated 12 warnings (run `cargo fix --lib -p zip` to apply 1 suggestion)
+   Compiling zip v0.6.6 (/home/kossin/OVR/jobs/me/zip)
+warning: unused import: `Read`
+ --> tests/aes_check_data_start.rs:3:23
+  |
+3 | use std::io::{Cursor, Read, Write};
+  |                       ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `zip` (test "aes_check_data_start") generated 1 warning (run `cargo fix --test "aes_check_data_start"` to apply 1 suggestion)
+warning: unused attribute `allow`
+   --> tests/aes_write.rs:311:17
+    |
+311 |                 #[allow(deprecated)]
+    |                 ^^^^^^^^^^^^^^^^^^^^
+    |
+note: the built-in attribute `allow` will be ignored, since it's applied to the macro invocation `assert_eq`
+   --> tests/aes_write.rs:312:17
+    |
+312 |                 assert_eq!(file_entry.compression(), CompressionMethod::Deflated);
+    |                 ^^^^^^^^^
+    = note: `#[warn(unused_attributes)]` (part of `#[warn(unused)]`) on by default
+
+error[E0382]: use of moved value: `options`
+   --> tests/end_to_end.rs:104:66
+    |
+ 97 |     let options = FileOptions::default()
+    |         ------- move occurs because `options` has type `FileOptions`, which does not implement the `Copy` trait
+...
+101 |     zip.start_file("test/☃.txt", options)?;
+    |                                  ------- value moved here
+...
+104 |     zip.start_file_with_extra_data("test_with_extra_data/🐢.txt", options)?;
+    |                                                                   ^^^^^^^ value used here after move
+    |
+help: consider cloning the value if the performance cost is acceptable
+    |
+101 |     zip.start_file("test/☃.txt", options.clone())?;
+    |                                         ++++++++
+
+error[E0382]: use of moved value: `options`
+   --> tests/end_to_end.rs:111:32
+    |
+ 97 |     let options = FileOptions::default()
+    |         ------- move occurs because `options` has type `FileOptions`, which does not implement the `Copy` trait
+...
+104 |     zip.start_file_with_extra_data("test_with_extra_data/🐢.txt", options)?;
+    |                                                                   ------- value moved here
+...
+111 |     zip.start_file(ENTRY_NAME, options)?;
+    |                                ^^^^^^^ value used here after move
+    |
+help: consider cloning the value if the performance cost is acceptable
+    |
+104 |     zip.start_file_with_extra_data("test_with_extra_data/🐢.txt", options.clone())?;
+    |                                                                          ++++++++
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `zip` (test "end_to_end") due to 2 previous errors
+warning: build failed, waiting for other jobs to finish...
+warning: `zip` (test "aes_write") generated 1 warning (run `cargo fix --test "aes_write"` to apply 1 suggestion)

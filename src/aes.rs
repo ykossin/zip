@@ -49,8 +49,12 @@ pub struct AesReader<R> {
 
 impl<R: Read> AesReader<R> {
     pub fn new(reader: R, aes_mode: AesMode, compressed_size: u64) -> AesReader<R> {
-        let data_length = compressed_size
-            - (PWD_VERIFY_LENGTH + AUTH_CODE_LENGTH + aes_mode.salt_length()) as u64;
+        let overhead = (PWD_VERIFY_LENGTH + AUTH_CODE_LENGTH + aes_mode.salt_length()) as u64;
+        let data_length = if compressed_size >= overhead {
+            compressed_size - overhead
+        } else {
+            0 // Empty file or corrupted archive
+        };
 
         Self {
             reader,
@@ -203,7 +207,7 @@ impl<W: Write> AesWriter<W> {
     /// Create a new AesWriter with the given password and AES mode.
     ///
     /// This will generate a random salt and derive keys using PBKDF2.
-    pub fn new(writer: W, password: &[u8], aes_mode: AesMode) -> io::Result<Self> {
+    pub fn new(mut writer: W, password: &[u8], aes_mode: AesMode) -> io::Result<Self> {
         let salt_length = aes_mode.salt_length();
         let key_length = aes_mode.key_length();
         
@@ -234,17 +238,17 @@ impl<W: Write> AesWriter<W> {
         let hmac = Hmac::<Sha1>::new_from_slice(hmac_key)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
 
-        let mut writer = Self {
+        // Write salt and password verification value
+        writer.write_all(&salt)?;
+        writer.write_all(pwd_verify)?;
+
+        let writer = Self {
             writer,
             aes_mode,
             cipher,
             hmac,
             salt,
         };
-
-        // Write salt and password verification value
-        writer.writer.write_all(&writer.salt)?;
-        writer.writer.write_all(pwd_verify)?;
 
         Ok(writer)
     }

@@ -465,11 +465,30 @@ impl<W: Write + io::Seek> ZipWriter<W> {
             write_local_file_header(writer, &file)?;
 
             let header_end = writer.stream_position()?;
-            // For AES, salt and password verification will be written by AesWriter::new
-            // So stats.start should be set AFTER AES setup
-            // But for now, we'll update it after AES setup if needed
-            self.stats.start = header_end;
-            *file.data_start.get_mut() = header_end;
+            // For non-AES files, stats.start is set here
+            // For AES files, it will be set after AesWriter::new writes salt + password verification
+            #[cfg(not(feature = "aes-crypto"))]
+            {
+                self.stats.start = header_end;
+                *file.data_start.get_mut() = header_end;
+            }
+            #[cfg(feature = "aes-crypto")]
+            {
+                if matches!(&options.encrypt_with, Some(EncryptionInfo::Aes { .. })) {
+                    // For AES, stats.start is set BEFORE AesWriter writes salt/pwd_verify
+                    // so that compressed_size includes salt + password verification + data + auth code
+                    self.stats.start = header_end;
+                    *file.data_start.get_mut() = header_end;
+                } else {
+                    self.stats.start = header_end;
+                    *file.data_start.get_mut() = header_end;
+                }
+            }
+            #[cfg(not(feature = "aes-crypto"))]
+            {
+                self.stats.start = header_end;
+                *file.data_start.get_mut() = header_end;
+            }
 
             self.stats.bytes_written = 0;
             self.stats.hasher = Hasher::new();
@@ -506,13 +525,10 @@ impl<W: Write + io::Seek> ZipWriter<W> {
                 ))),
             };
             // AesWriter::new will write salt and password verification immediately
-            // So we need to update stats.start AFTER creating AesWriter
-            let aes_writer = crate::aes::AesWriter::new(current_writer, password, *mode)?;
-            // Update stats.start to account for salt + password verification already written
-            let salt_len = mode.salt_length();
-            let pwd_verify_len = 2;
-            // Actually, stats.start should be set before AES setup, and salt/pwd_verify
-            // are part of compressed data, so they're included in compressed_size correctly
+            // stats.start is already set before header_end, so compressed_size will include
+            // salt + password verification + encrypted data + auth code
+            let aes_writer = crate::aes::AesWriter::new(current_writer, password.as_slice(), *mode)?;
+            
             let encrypted_wrapper = MaybeEncrypted::AesEncrypted(aes_writer);
             // Store as Storer first, compression will be applied below
             self.inner = GenericZipWriter::Storer(encrypted_wrapper);
@@ -539,7 +555,7 @@ impl<W: Write + io::Seek> ZipWriter<W> {
                     buffer: vec![],
                     keys,
                 };
-                let mut crypto_header = [0u8; 12];
+                let crypto_header = [0u8; 12];
                 zipwriter.write_all(&crypto_header)?;
                 self.inner = GenericZipWriter::Storer(MaybeEncrypted::Encrypted(zipwriter));
             }
@@ -1264,6 +1280,8 @@ fn write_local_file_header<T: Write>(writer: &mut T, file: &ZipFileData) -> ZipR
     if file.large_file {
         write_local_zip64_extra_field(writer, file)?;
     }
+    // AES extra field (and other extra fields)
+    writer.write_all(&file.extra_field)?;
 
     Ok(())
 }
