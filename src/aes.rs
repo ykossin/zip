@@ -261,6 +261,14 @@ impl<W: Write> AesWriter<W> {
     /// Finish writing and append the authentication code.
     ///
     /// This must be called after all data has been written.
+    /// Computes and writes the HMAC-SHA1-80 authentication code (first 10 bytes)
+    /// to verify data integrity and authenticate the encryption.
+    ///
+    /// # Returns
+    /// The underlying writer after writing the authentication code
+    ///
+    /// # Errors
+    /// Returns an error if writing the authentication code fails
     pub fn finish(mut self) -> io::Result<W> {
         // Compute HMAC-SHA1-80 (first 10 bytes of HMAC-SHA1)
         let auth_code = &self.hmac.finalize().into_bytes()[0..AUTH_CODE_LENGTH];

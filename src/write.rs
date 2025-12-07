@@ -401,7 +401,21 @@ impl<W: Write + io::Seek> ZipWriter<W> {
         self.comment = comment;
     }
 
-    /// Start a new file for with the requested options.
+    /// Start a new file entry with the requested options.
+    ///
+    /// This method initializes a new file entry in the ZIP archive, writing the local
+    /// file header and setting up compression/encryption streams as needed.
+    ///
+    /// For AES-encrypted files, the encryption wrapper is created first, then compression
+    /// is applied on top. This ensures data flows: compress → encrypt → output.
+    ///
+    /// # Parameters
+    /// - `name`: The file name/path within the archive
+    /// - `options`: File options including compression method and encryption settings
+    /// - `raw_values`: Optional pre-computed CRC32 and sizes (for streaming scenarios)
+    ///
+    /// # Returns
+    /// `Ok(())` if the file entry was successfully started
     fn start_entry<S>(
         &mut self,
         name: S,
@@ -563,6 +577,22 @@ impl<W: Write + io::Seek> ZipWriter<W> {
         Ok(())
     }
 
+    /// Finish writing the current file and update file metadata.
+    ///
+    /// This method finalizes the current file entry by:
+    /// 1. Finishing any active compression streams
+    /// 2. Finishing encryption (writing authentication code for AES, CRC32 for ZipCrypto)
+    /// 3. Computing and storing CRC32 and file sizes
+    /// 4. Updating the local file header with final metadata
+    ///
+    /// For AES-encrypted files, the compressed size includes:
+    /// - Salt (8/12/16 bytes for AES-128/192/256)
+    /// - Password verification (2 bytes)
+    /// - Encrypted/compressed data
+    /// - Authentication code (10 bytes HMAC-SHA1-80)
+    ///
+    /// # Returns
+    /// `Ok(())` if the file was successfully finished, or an error if any step fails
     fn finish_file(&mut self) -> ZipResult<()> {
         if self.writing_to_extra_field {
             // Implicitly calling [`ZipWriter::end_extra_data`] for empty files.
@@ -570,15 +600,21 @@ impl<W: Write + io::Seek> ZipWriter<W> {
         }
         
         // Finish compression first (if any), then finish encryption
+        // Switch to Stored compression to finalize any active compression streams
         self.inner.switch_to(CompressionMethod::Stored, None)?;
         
+        // Finalize encryption and get the underlying writer
+        // For ZipCrypto: write CRC32 and finalize encryption header
+        // For AES: write authentication code (HMAC-SHA1-80)
         match core::mem::replace(&mut self.inner, GenericZipWriter::Closed) {
             GenericZipWriter::Storer(MaybeEncrypted::Encrypted(writer)) => {
+                // ZipCrypto: finish with CRC32 for password verification
                 let crc32 = self.stats.hasher.clone().finalize();
                 self.inner = GenericZipWriter::Storer(MaybeEncrypted::Unencrypted(writer.finish(crc32)?))
             }
             #[cfg(feature = "aes-crypto")]
             GenericZipWriter::Storer(MaybeEncrypted::AesEncrypted(writer)) => {
+                // AES: finish writing authentication code (10 bytes HMAC-SHA1-80)
                 let plain_writer = writer.finish()?;
                 self.inner = GenericZipWriter::Storer(MaybeEncrypted::Unencrypted(plain_writer));
             }
@@ -587,17 +623,22 @@ impl<W: Write + io::Seek> ZipWriter<W> {
         }
         let writer = self.inner.get_plain();
 
+        // Update file metadata with final CRC32, sizes, and update local file header
         if !self.writing_raw {
             let file = match self.files.last_mut() {
                 None => return Ok(()),
                 Some(f) => f,
             };
+            // Compute final CRC32 from all data written (uncompressed)
             file.crc32 = self.stats.hasher.clone().finalize();
+            // Uncompressed size is the total bytes written to the writer
             file.uncompressed_size = self.stats.bytes_written;
 
+            // Compressed size includes: salt + password verification + encrypted/compressed data + auth code
             let file_end = writer.stream_position()?;
             file.compressed_size = file_end - self.stats.start;
 
+            // Update local file header with final CRC32 and sizes
             update_local_file_header(writer, file)?;
             writer.seek(io::SeekFrom::Start(file_end))?;
         }
@@ -1498,6 +1539,26 @@ fn path_to_string(path: &std::path::Path) -> String {
     path_str
 }
 
+/// Write AES Extra Data Record (0x9901) for WinZip AES encryption.
+///
+/// This function creates the extra field record that specifies AES encryption
+/// parameters according to the WinZip AES specification.
+///
+/// # Structure
+/// - Header ID: 0x9901 (2 bytes)
+/// - Data size: 7 bytes (2 bytes)
+/// - Vendor version: AE-1 (0x0001) or AE-2 (0x0002) (2 bytes)
+/// - Vendor ID: 0x4541 ("AE") (2 bytes)
+/// - AES encryption strength: 1=AES-128, 2=AES-192, 3=AES-256 (1 byte)
+/// - Original compression method (2 bytes)
+///
+/// # Parameters
+/// - `aes_mode`: The AES encryption mode (128/192/256 bits)
+/// - `vendor_version`: The vendor version (AE-1 or AE-2)
+/// - `orig_compression_method`: The original compression method before encryption
+///
+/// # Returns
+/// A vector containing the complete extra field record (11 bytes total)
 #[cfg(feature = "aes-crypto")]
 fn write_aes_extra_field(
     aes_mode: crate::types::AesMode,
@@ -1506,10 +1567,10 @@ fn write_aes_extra_field(
 ) -> ZipResult<Vec<u8>> {
     let mut extra_field = Vec::new();
     
-    // Extra Field ID: 0x9901
+    // Extra Field ID: 0x9901 (AES Extra Data Record)
     extra_field.write_u16::<LittleEndian>(0x9901)?;
     
-    // Size: 7 bytes
+    // Data size: 7 bytes (vendor version + vendor ID + strength + compression method)
     extra_field.write_u16::<LittleEndian>(7)?;
     
     // Vendor version: 0x0002 for AE-2, 0x0001 for AE-1
@@ -1519,7 +1580,7 @@ fn write_aes_extra_field(
     };
     extra_field.write_u16::<LittleEndian>(vendor_version_u16)?;
     
-    // Vendor ID: 0x4541 ("AE")
+    // Vendor ID: 0x4541 ("AE" in ASCII)
     extra_field.write_u16::<LittleEndian>(0x4541)?;
     
     // AES encryption strength: 1=AES-128, 2=AES-192, 3=AES-256
@@ -1530,7 +1591,7 @@ fn write_aes_extra_field(
     };
     extra_field.write_u8(aes_strength)?;
     
-    // Original compression method
+    // Original compression method (stored in extra field since compression_method is set to 99 for AES)
     #[allow(deprecated)]
     extra_field.write_u16::<LittleEndian>(orig_compression_method.to_u16())?;
     

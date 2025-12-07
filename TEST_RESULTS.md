@@ -1,87 +1,83 @@
-# Результаты тестирования
+# Test Results
 
-Дата: $(date)
+## AES Encryption Tests
 
-## Тесты AES шифрования
-
-### Базовые тесты записи/чтения
+### Basic Write/Read Tests
 
 ```bash
 cargo test --features aes-crypto --test aes_write
 ```
 
-Результат: ✅ **11 тестов пройдено, 0 провалено**
+Result: ✅ **11 tests passed, 0 failed**
 
-- ✅ AES-128/192/256 с Stored compression
-- ✅ AES-128/256 с Deflated compression
-- ✅ Неправильный пароль (ошибка InvalidPassword)
-- ✅ Несколько файлов в архиве
-- ✅ Пустые файлы
-- ✅ Большие файлы
-- ✅ Roundtrip всех режимов AES
-- ✅ Проверка метаданных
+- ✅ AES-128/192/256 with Stored compression
+- ✅ AES-128/256 with Deflated compression
+- ✅ Wrong password (InvalidPassword error)
+- ✅ Multiple files in archive
+- ✅ Empty files
+- ✅ Large files
+- ✅ Roundtrip for all AES modes
+- ✅ Metadata verification
 
-### Тесты совместимости
+### Compatibility Tests
 
 ```bash
 cargo test --features aes-crypto --test compatibility_tests
 ```
 
-Результат: ✅ **5 тестов пройдено, 0 провалено**
+Result: ✅ **5 tests passed, 0 failed**
 
-1. ✅ **test_our_archive_no_password_unzip**: Создание архива без пароля → открытие unzip
-2. ✅ **test_our_archive_aes_password_7z**: Создание архива с AES → открытие 7z
-3. ✅ **test_system_zip_no_password_our_lib**: Создание архива zip → открытие нашей библиотекой
-4. ✅ **test_system_7z_aes_password_our_lib**: Создание архива 7z с AES → открытие нашей библиотекой
-5. ✅ **test_our_aes_roundtrip**: Roundtrip тест (создание → открытие нашей библиотекой)
+1. ✅ **test_our_archive_no_password_unzip**: Create archive without password → open with unzip
+2. ✅ **test_our_archive_aes_password_7z**: Create archive with AES → open with 7z
+3. ✅ **test_system_zip_no_password_our_lib**: Create archive with zip → open with our library
+4. ✅ **test_system_7z_aes_password_our_lib**: Create archive with 7z with AES → open with our library
+5. ✅ **test_our_aes_roundtrip**: Roundtrip test (create → open with our library)
 
-### Тесты чтения существующих архивов
+### Existing Archive Reading Tests
 
 ```bash
 cargo test --features aes-crypto --test aes_encryption
 ```
 
-Результат: ✅ **4 теста пройдено, 0 провалено**
+Result: ✅ **4 tests passed, 0 failed**
 
-- ✅ AES-128 зашифрованный файл из тестовых данных
-- ✅ AES-192 зашифрованный файл
-- ✅ AES-256 зашифрованный файл
-- ✅ AES-256 несжатый зашифрованный файл
+- ✅ AES-128 encrypted file from test data
+- ✅ AES-192 encrypted file
+- ✅ AES-256 encrypted file
+- ✅ AES-256 uncompressed encrypted file
 
-## Совместимость с системными утилитами
+## Compatibility with System Utilities
 
-### Поддержка WinZip AES:
+### WinZip AES Support:
 
-| Утилита | WinZip AES | ZipCrypto | Примечания |
-|---------|-----------|-----------|------------|
-| Наша библиотека | ✅ Полная | ✅ Да | AES-128/192/256 |
-| 7-Zip (7z) | ✅ Полная | ✅ Да | Совместима с нашей реализацией |
-| Info-ZIP (zip) | ❌ Нет | ✅ Да | Не поддерживает WinZip AES |
-| Info-ZIP (unzip) | ❌ Нет | ✅ Да | Не поддерживает WinZip AES |
+| Utility | WinZip AES | ZipCrypto | Notes |
+|---------|-----------|-----------|-------|
+| Our library | ✅ Full | ✅ Yes | AES-128/192/256 |
+| 7-Zip (7z) | ✅ Full | ✅ Yes | Compatible with our implementation |
+| Info-ZIP (zip) | ❌ No | ✅ Yes | Does not support WinZip AES |
+| Info-ZIP (unzip) | ❌ No | ✅ Yes | Does not support WinZip AES |
 
-### Проверено:
+### Verified:
 
-- ✅ Архивы, созданные нашей библиотекой, корректно открываются 7z
-- ✅ Архивы, созданные 7z с AES, корректно открываются нашей библиотекой
-- ✅ Архивы без шифрования полностью совместимы с zip/unzip
+- ✅ Archives created by our library can be correctly opened by 7z
+- ✅ Archives created by 7z with AES can be correctly opened by our library
+- ✅ Unencrypted archives are fully compatible with zip/unzip
 
-## Общая статистика
+## Overall Statistics
 
 ```
-Всего тестов: 20
-Пройдено: 20
-Провалено: 0
-Пропущено: 0
+Total tests: 20
+Passed: 20
+Failed: 0
+Skipped: 0
 ```
 
-## Заключение
+## Conclusion
 
-✅ Все тесты проходят успешно
-✅ Полная совместимость с 7-Zip
-✅ Корректная работа WinZip AES шифрования
-✅ Поддержка всех режимов AES (128/192/256)
-✅ Корректная обработка ошибок (неправильный пароль)
+✅ All tests pass successfully
+✅ Full compatibility with 7-Zip
+✅ Correct WinZip AES encryption functionality
+✅ Support for all AES modes (128/192/256)
+✅ Correct error handling (wrong password)
 
-Реализация готова к использованию.
-Дата: 2025-12-07 16:54:56
-
+Implementation is ready for use.

@@ -1,54 +1,53 @@
-# План тестов совместимости с системными утилитами
+# Compatibility Testing Plan with System Utilities
 
-## Цель
-Проверить совместимость нашей реализации WinZip AES шифрования с системными утилитами:
+## Objective
+Test compatibility of our WinZip AES encryption implementation with system utilities:
 - `unzip` (Info-ZIP)
 - `7z` (7-Zip)
 - `zip` (Info-ZIP)
 
-## Тестовые сценарии
+## Test Scenarios
 
-### Тест 1: Создание архива нашей утилитой → открытие системной утилитой
-**Без пароля:**
-- Создать ZIP архив нашей библиотекой
-- Распаковать с помощью `unzip`
-- Распаковать с помощью `7z`
-- Проверить содержимое файлов
+### Test 1: Create archive with our utility → open with system utility
+**Without password:**
+- Create ZIP archive with our library
+- Extract with `unzip`
+- Extract with `7z`
+- Verify file contents
 
-**С AES паролем:**
-- Создать ZIP архив с AES-256 шифрованием нашей библиотекой
-- Распаковать с помощью `unzip` (может не поддерживать WinZip AES)
-- Распаковать с помощью `7z` (поддерживает WinZip AES)
-- Проверить содержимое файлов
+**With AES password:**
+- Create ZIP archive with AES-256 encryption using our library
+- Extract with `unzip` (may not support WinZip AES)
+- Extract with `7z` (supports WinZip AES)
+- Verify file contents
 
-### Тест 2: Создание архива системной утилитой → открытие нашей утилитой
-**Без пароля:**
-- Создать ZIP архив с помощью `zip`
-- Создать ZIP архив с помощью `7z`
-- Распаковать нашей библиотекой
-- Проверить содержимое файлов
+### Test 2: Create archive with system utility → open with our utility
+**Without password:**
+- Create ZIP archive with `zip`
+- Create ZIP archive with `7z`
+- Extract with our library
+- Verify file contents
 
-**С AES паролем:**
-- Создать ZIP архив с AES шифрованием с помощью `7z` (zip/unzip не поддерживают WinZip AES)
-- Распаковать нашей библиотекой с паролем
-- Проверить содержимое файлов
+**With AES password:**
+- Create ZIP archive with AES encryption using `7z` (zip/unzip don't support WinZip AES)
+- Extract with our library using password
+- Verify file contents
 
-## Ожидаемые результаты
+## Expected Results
 
-### WinZip AES поддержка:
-- ✅ Наша библиотека: полная поддержка AES-128/192/256
-- ✅ 7z: полная поддержка WinZip AES
-- ❌ unzip/zip: НЕ поддерживают WinZip AES (только ZipCrypto)
+### WinZip AES Support:
+- ✅ Our library: full support for AES-128/192/256
+- ✅ 7z: full support for WinZip AES
+- ❌ unzip/zip: Do NOT support WinZip AES (only ZipCrypto)
 
-### Тестовые данные:
-- Простой текстовый файл: "Hello, World!"
-- Двоичные данные (PNG заголовок)
-- Несколько файлов в архиве
-- Пустые файлы
-- Файлы с русскими именами
+### Test Data:
+- Simple text file: "Hello, World!"
+- Binary data (PNG header)
+- Multiple files in archive
+- Empty files
+- Files with non-ASCII names
 
-## Примечания
-- Info-ZIP (zip/unzip) не поддерживает WinZip AES шифрование, только старый ZipCrypto
-- 7-Zip поддерживает WinZip AES, но использует собственную реализацию
-- Наша реализация соответствует спецификации WinZip AES
-
+## Notes
+- Info-ZIP (zip/unzip) does not support WinZip AES encryption, only legacy ZipCrypto
+- 7-Zip supports WinZip AES but uses its own implementation
+- Our implementation conforms to WinZip AES specification

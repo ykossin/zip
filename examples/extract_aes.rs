@@ -1,4 +1,8 @@
-// Пример извлечения ZIP архивов с поддержкой AES шифрования
+//! Extract ZIP archives with AES encryption support
+//!
+//! This example demonstrates how to extract files from ZIP archives,
+//! including those encrypted with WinZip AES encryption.
+
 use std::fs;
 use std::io;
 
@@ -34,11 +38,11 @@ fn real_main() -> i32 {
     };
 
     for i in 0..archive.len() {
-        // Определяем, требуется ли пароль для этого файла
+        // Determine if password is required for this file
         let is_encrypted = {
-            // Проверяем без пароля, чтобы узнать, зашифрован ли файл
+            // Try to read without password to check if file is encrypted
             match archive.by_index(i) {
-                Ok(_) => false, // Файл не зашифрован или пароль не требуется
+                Ok(_) => false, // File is not encrypted or password is not required
                 Err(zip::result::ZipError::UnsupportedArchive(
                     zip::result::ZipError::PASSWORD_REQUIRED,
                 )) => true,
@@ -50,7 +54,7 @@ fn real_main() -> i32 {
         };
         
         let mut file = if is_encrypted {
-            // Файл зашифрован, используем пароль
+            // File is encrypted, use password
             match password {
                 Some(pwd) => {
                     match archive.by_index_decrypt(i, pwd) {
@@ -71,7 +75,7 @@ fn real_main() -> i32 {
                 }
             }
         } else {
-            // Файл не зашифрован
+            // File is not encrypted
             match archive.by_index(i) {
                 Ok(f) => f,
                 Err(e) => {
@@ -143,4 +147,3 @@ fn real_main() -> i32 {
 
     0
 }
-

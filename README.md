@@ -1,28 +1,28 @@
-# zip-rs - ZIP архив библиотека для Rust
+# zip-rs - ZIP Archive Library for Rust
 
-Библиотека для чтения и записи ZIP архивов на Rust с поддержкой WinZip AES шифрования.
+A library for reading and writing ZIP archives in Rust with WinZip AES encryption support.
 
-## Возможности
+## Features
 
-- ✅ Чтение и запись ZIP архивов
-- ✅ Поддержка различных методов сжатия (Deflate, Store, Bzip2, Zstd)
-- ✅ **WinZip AES шифрование (AES-128, AES-192, AES-256)**
-- ✅ ZipCrypto шифрование (устаревшее, небезопасное)
-- ✅ ZIP64 поддержка для больших файлов
-- ✅ Совместимость с системными утилитами (unzip, 7z, zip)
+- ✅ Reading and writing ZIP archives
+- ✅ Support for various compression methods (Deflate, Store, Bzip2, Zstd)
+- ✅ **WinZip AES encryption (AES-128, AES-192, AES-256)**
+- ✅ ZipCrypto encryption (deprecated, insecure)
+- ✅ ZIP64 support for large files
+- ✅ Compatibility with system utilities (unzip, 7z, zip)
 
-## Установка
+## Installation
 
-Добавьте в `Cargo.toml`:
+Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
 zip = { version = "0.6", features = ["aes-crypto"] }
 ```
 
-## Быстрый старт
+## Quick Start
 
-### Создание архива без шифрования
+### Creating an archive without encryption
 
 ```rust
 use std::io::Write;
@@ -39,7 +39,7 @@ zip.write_all(b"Hello, World!")?;
 zip.finish()?;
 ```
 
-### Создание архива с AES шифрованием
+### Creating an archive with AES encryption
 
 ```rust
 use std::io::Write;
@@ -60,7 +60,7 @@ zip.write_all(b"Secret content")?;
 zip.finish()?;
 ```
 
-### Извлечение архива без шифрования
+### Extracting an archive without encryption
 
 ```rust
 use std::fs::File;
@@ -79,7 +79,7 @@ for i in 0..archive.len() {
 }
 ```
 
-### Извлечение архива с AES шифрованием
+### Extracting an archive with AES encryption
 
 ```rust
 use std::fs::File;
@@ -98,7 +98,7 @@ file.read_to_end(&mut content)?;
 println!("Content: {}", String::from_utf8_lossy(&content));
 ```
 
-### Извлечение файла по имени
+### Extracting a file by name
 
 ```rust
 let mut file = archive.by_name_decrypt("secret.txt", password)
@@ -106,89 +106,89 @@ let mut file = archive.by_name_decrypt("secret.txt", password)
     .map_err(|_| "Invalid password")?;
 ```
 
-## Режимы AES шифрования
+## AES Encryption Modes
 
-- `AesMode::Aes128` - AES-128 (рекомендуется для большинства случаев)
+- `AesMode::Aes128` - AES-128 (recommended for most cases)
 - `AesMode::Aes192` - AES-192
-- `AesMode::Aes256` - AES-256 (максимальная безопасность)
+- `AesMode::Aes256` - AES-256 (maximum security)
 
-## Примеры использования
+## Usage Examples
 
-### Создание архива из директории
+### Creating an archive from a directory
 
 ```bash
 cargo run --example write_dir -- <directory> <output.zip>
 ```
 
-### Извлечение архива
+### Extracting an archive
 
 ```bash
-# Без шифрования
+# Without encryption
 cargo run --example extract -- archive.zip
 
-# С AES шифрованием
+# With AES encryption
 cargo run --example extract_aes -- archive.zip password
 ```
 
-## Совместимость
+## Compatibility
 
-### Поддержка WinZip AES:
-- ✅ **Наша библиотека**: полная поддержка AES-128/192/256
-- ✅ **7-Zip (7z)**: полная поддержка WinZip AES
-- ❌ **Info-ZIP (zip/unzip)**: НЕ поддерживают WinZip AES (только ZipCrypto)
+### WinZip AES Support:
+- ✅ **Our library**: Full support for AES-128/192/256
+- ✅ **7-Zip (7z)**: Full support for WinZip AES
+- ❌ **Info-ZIP (zip/unzip)**: Do NOT support WinZip AES (only ZipCrypto)
 
-### Тестирование совместимости
+### Compatibility Testing
 
-Все тесты совместимости находятся в `tests/compatibility_tests.rs`:
+All compatibility tests are located in `tests/compatibility_tests.rs`:
 
-- ✅ Создание архивов нашей библиотекой → открытие unzip/7z
-- ✅ Создание архивов 7z → открытие нашей библиотекой
-- ✅ Roundtrip тесты (создание → открытие нашей библиотекой)
+- ✅ Creating archives with our library → opening with unzip/7z
+- ✅ Creating archives with 7z → opening with our library
+- ✅ Roundtrip tests (creating → opening with our library)
 
-Запуск тестов:
+Run tests:
 ```bash
 cargo test --features aes-crypto --test compatibility_tests
 ```
 
-## Безопасность
+## Security
 
-⚠️ **Важно**: Реализация WinZip AES соответствует спецификации и использует проверенные криптографические библиотеки (PBKDF2, AES-CTR, HMAC-SHA1).
+⚠️ **Important**: The WinZip AES implementation conforms to the specification and uses proven cryptographic libraries (PBKDF2, AES-CTR, HMAC-SHA1).
 
-- Используется PBKDF2-HMAC-SHA1 с 1000 итерациями для вывода ключа
-- AES в режиме CTR для шифрования
-- HMAC-SHA1 для аутентификации (10 байт auth code)
+- Uses PBKDF2-HMAC-SHA1 with 1000 iterations for key derivation
+- AES in CTR mode for encryption
+- HMAC-SHA1 for authentication (10 bytes auth code)
 
-## API документация
+## API Documentation
 
-Полная документация API доступна на [docs.rs](https://docs.rs/zip).
+Full API documentation is available on [docs.rs](https://docs.rs/zip).
 
-## Лицензия
+## License
 
 MIT License
 
-## Разработка
+## Development
 
-### Запуск тестов
+### Running Tests
 
 ```bash
-# Все тесты
+# All tests
 cargo test --features aes-crypto
 
-# Только AES тесты
+# AES tests only
 cargo test --features aes-crypto --test aes_write
 
-# Тесты совместимости
+# Compatibility tests
 cargo test --features aes-crypto --test compatibility_tests
 ```
 
-### Сборка примеров
+### Building Examples
 
 ```bash
 cargo build --examples --features aes-crypto
 ```
 
-## Примечания
+## Notes
 
-- WinZip AES шифрование доступно только при включенном feature `aes-crypto`
-- Для генерации случайных salt используется `getrandom` crate
-- Поддержка ZipCrypto сохранена для обратной совместимости, но не рекомендуется для новых проектов
+- WinZip AES encryption is only available when the `aes-crypto` feature is enabled
+- Random salt generation uses the `getrandom` crate
+- ZipCrypto support is maintained for backward compatibility but is not recommended for new projects

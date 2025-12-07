@@ -1,10 +1,10 @@
 #![cfg(feature = "aes-crypto")]
 
-//! Тесты совместимости с системными утилитами (unzip, 7z, zip)
+//! Compatibility tests with system utilities (unzip, 7z, zip)
 //! 
-//! Проверяем:
-//! 1. Архивы, созданные нашей библиотекой, можно открыть системными утилитами
-//! 2. Архивы, созданные системными утилитами, можно открыть нашей библиотекой
+//! These tests verify:
+//! 1. Archives created by our library can be opened by system utilities
+//! 2. Archives created by system utilities can be opened by our library
 
 use std::fs;
 use std::io::{Read, Write};
@@ -16,7 +16,7 @@ use zip::{AesMode, CompressionMethod, ZipArchive, ZipWriter};
 const TEST_CONTENT: &[u8] = b"Hello, World! This is test content for compatibility testing.";
 const TEST_PASSWORD: &[u8] = b"testpassword123";
 
-/// Проверить наличие системных утилит
+/// Check if a system command is available
 fn check_command(cmd: &str) -> bool {
     Command::new("which")
         .arg(cmd)
@@ -25,7 +25,7 @@ fn check_command(cmd: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Читать содержимое файла
+/// Read file contents into a vector
 fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
     let mut file = fs::File::open(path)?;
     let mut contents = Vec::new();
@@ -33,7 +33,7 @@ fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
     Ok(contents)
 }
 
-/// Тест 1: Создать архив нашей утилитой без пароля → открыть unzip
+/// Test 1: Create archive with our library (no password) → open with unzip
 #[test]
 #[cfg(not(target_os = "windows"))]
 fn test_our_archive_no_password_unzip() {
@@ -48,7 +48,7 @@ fn test_our_archive_no_password_unzip() {
 
     let archive_path = test_dir.join("test_no_pwd.zip");
     
-    // Создать архив нашей библиотекой
+    // Create archive with our library
     {
         let file = fs::File::create(&archive_path).unwrap();
         let mut zip = ZipWriter::new(file);
@@ -59,7 +59,7 @@ fn test_our_archive_no_password_unzip() {
         zip.finish().unwrap();
     }
 
-    // Распаковать unzip
+    // Extract with unzip
     let extract_dir = test_dir.join("extracted");
     fs::create_dir_all(&extract_dir).unwrap();
     
@@ -74,7 +74,7 @@ fn test_our_archive_no_password_unzip() {
     assert!(output.status.success(), "unzip failed: {}", 
             String::from_utf8_lossy(&output.stderr));
 
-    // Проверить содержимое
+    // Verify contents
     let extracted_file = extract_dir.join("test.txt");
     assert!(extracted_file.exists(), "Extracted file should exist");
     let content = read_file(&extracted_file).unwrap();
@@ -83,7 +83,7 @@ fn test_our_archive_no_password_unzip() {
     let _ = fs::remove_dir_all(test_dir);
 }
 
-/// Тест 2: Создать архив нашей утилитой с AES паролем → открыть 7z
+/// Test 2: Create archive with our library (AES password) → open with 7z
 #[test]
 #[cfg(not(target_os = "windows"))]
 fn test_our_archive_aes_password_7z() {
@@ -98,7 +98,7 @@ fn test_our_archive_aes_password_7z() {
 
     let archive_path = test_dir.join("test_aes.zip");
     
-    // Создать архив нашей библиотекой с AES-256
+    // Create archive with our library using AES-256
     {
         let file = fs::File::create(&archive_path).unwrap();
         let mut zip = ZipWriter::new(file);
@@ -110,11 +110,11 @@ fn test_our_archive_aes_password_7z() {
         zip.finish().unwrap();
     }
 
-    // Распаковать 7z
+    // Extract with 7z
     let extract_dir = test_dir.join("extracted");
     fs::create_dir_all(&extract_dir).unwrap();
     
-    // 7z требует пароль через stdin или опцию -p
+    // 7z requires password via stdin or -p option
     let mut child = Command::new("7z")
         .arg("x")
         .arg("-y")
@@ -127,7 +127,7 @@ fn test_our_archive_aes_password_7z() {
     let status = child.wait().unwrap();
     assert!(status.success(), "7z should extract AES encrypted archive");
 
-    // Проверить содержимое
+    // Verify contents
     let extracted_file = extract_dir.join("secret.txt");
     assert!(extracted_file.exists(), "Extracted file should exist");
     let content = read_file(&extracted_file).unwrap();
@@ -136,7 +136,7 @@ fn test_our_archive_aes_password_7z() {
     let _ = fs::remove_dir_all(test_dir);
 }
 
-/// Тест 3: Создать архив zip утилитой → открыть нашей библиотекой
+/// Test 3: Create archive with zip utility → open with our library
 #[test]
 #[cfg(not(target_os = "windows"))]
 fn test_system_zip_no_password_our_lib() {
@@ -154,7 +154,7 @@ fn test_system_zip_no_password_our_lib() {
 
     let archive_path = test_dir.join("test.zip");
     
-    // Создать архив системной утилитой zip
+    // Create archive with system zip utility
     let output = Command::new("zip")
         .arg("-q")
         .arg(&archive_path)
@@ -165,7 +165,7 @@ fn test_system_zip_no_password_our_lib() {
     assert!(output.status.success(), "zip failed: {}", 
             String::from_utf8_lossy(&output.stderr));
 
-    // Открыть нашей библиотекой
+    // Open with our library
     let file = fs::File::open(&archive_path).unwrap();
     let mut archive = ZipArchive::new(file).unwrap();
     
@@ -180,7 +180,7 @@ fn test_system_zip_no_password_our_lib() {
     let _ = fs::remove_dir_all(test_dir);
 }
 
-/// Тест 4: Создать архив 7z с AES паролем → открыть нашей библиотекой
+/// Test 4: Create archive with 7z (AES password) → open with our library
 #[test]
 #[cfg(not(target_os = "windows"))]
 fn test_system_7z_aes_password_our_lib() {
@@ -198,8 +198,8 @@ fn test_system_7z_aes_password_our_lib() {
 
     let archive_path = test_dir.join("test_aes.zip");
     
-    // Создать архив 7z с AES шифрованием
-    // 7z использует -p для пароля и -mem=AES256 для AES шифрования
+    // Create archive with 7z using AES encryption
+    // 7z uses -p for password and -mem=AES256 for AES encryption
     let output = Command::new("7z")
         .arg("a")
         .arg("-tzip")
@@ -214,24 +214,24 @@ fn test_system_7z_aes_password_our_lib() {
     assert!(output.status.success(), "7z failed: {}", 
             String::from_utf8_lossy(&output.stderr));
 
-    // Открыть нашей библиотекой
+    // Open with our library
     let file = fs::File::open(&archive_path).unwrap();
     let mut archive = ZipArchive::new(file).unwrap();
     
     assert_eq!(archive.len(), 1, "Archive should contain 1 file");
     
-    // Попробовать без пароля (должно требовать пароль)
+    // Try without password (should require password)
     match archive.by_index(0) {
         Err(zip::result::ZipError::UnsupportedArchive(
             zip::result::ZipError::PASSWORD_REQUIRED,
         )) => {
-            // Ожидаемое поведение
+            // Expected behavior
         }
         Ok(_) => panic!("Archive should require password"),
         Err(e) => panic!("Unexpected error: {:?}", e),
     }
 
-    // Попробовать с паролем
+    // Try with password
     let mut file = archive.by_index_decrypt(0, TEST_PASSWORD)
         .unwrap()
         .map_err(|_| "Invalid password")
@@ -245,7 +245,7 @@ fn test_system_7z_aes_password_our_lib() {
     let _ = fs::remove_dir_all(test_dir);
 }
 
-/// Тест 5: Создать архив нашей утилитой с AES → открыть нашей же утилитой (roundtrip)
+/// Test 5: Create archive with our library (AES) → open with our library (roundtrip)
 #[test]
 fn test_our_aes_roundtrip() {
     let test_dir = Path::new("/tmp/zip_compat_test_5");
@@ -254,7 +254,7 @@ fn test_our_aes_roundtrip() {
 
     let archive_path = test_dir.join("roundtrip.zip");
     
-    // Создать
+    // Create
     {
         let file = fs::File::create(&archive_path).unwrap();
         let mut zip = ZipWriter::new(file);
@@ -266,7 +266,7 @@ fn test_our_aes_roundtrip() {
         zip.finish().unwrap();
     }
 
-    // Открыть
+    // Open
     let file = fs::File::open(&archive_path).unwrap();
     let mut archive = ZipArchive::new(file).unwrap();
     
@@ -282,4 +282,3 @@ fn test_our_aes_roundtrip() {
 
     let _ = fs::remove_dir_all(test_dir);
 }
-
