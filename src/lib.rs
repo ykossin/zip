@@ -30,6 +30,7 @@ pub use crate::types::{AesMode, AesVendorVersion, DateTime};
 #[cfg(feature = "aes-crypto")]
 pub use crate::write::EncryptionInfo;
 pub use crate::write::ZipWriter;
+pub use extra_fields::ExtraField;
 
 #[cfg(feature = "aes-crypto")]
 mod aes;
@@ -38,6 +39,7 @@ mod aes_ctr;
 mod compression;
 mod cp437;
 mod crc32;
+pub mod extra_fields;
 mod path;
 pub mod read;
 pub mod result;
