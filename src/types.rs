@@ -354,12 +354,21 @@ pub struct ZipFileData {
 
 impl ZipFileData {
     pub fn file_name_sanitized(&self) -> ::std::path::PathBuf {
+        use crate::path;
+        
         let no_null_filename = match self.file_name.find('\0') {
             Some(index) => &self.file_name[0..index],
             None => &self.file_name,
         }
         .to_string();
 
+        // Use path normalization for security
+        let path = ::std::path::Path::new(&no_null_filename);
+        if let Some(normalized) = path::normalize_path(path) {
+            return ::std::path::PathBuf::from(normalized);
+        }
+        
+        // Fallback to original logic if normalization fails
         // zip files can contain both / and \ as separators regardless of the OS
         // and as we want to return a sanitized PathBuf that only supports the
         // OS separator let's convert incompatible separators to compatible ones

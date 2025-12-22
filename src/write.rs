@@ -462,6 +462,15 @@ impl<W: Write + io::Seek> ZipWriter<W> {
             compressed_size: 0,
             uncompressed_size: 0,
         });
+        
+        // Validate and normalize path for security
+        let file_name: String = name.into();
+        let path = std::path::Path::new(&file_name);
+        if !crate::path::is_safe_path(path) {
+            return Err(ZipError::InvalidArchive("Path contains invalid components (e.g., .. or root)"));
+        }
+        let normalized_name = crate::path::normalize_path(path)
+            .ok_or_else(|| ZipError::InvalidArchive("Failed to normalize path"))?;
 
         // Determine encryption and compression settings
         let (encrypted, compression_method, aes_mode, aes_extra_field) = match &options.encrypt_with {
@@ -495,7 +504,7 @@ impl<W: Write + io::Seek> ZipWriter<W> {
                 crc32: raw_values.crc32,
                 compressed_size: raw_values.compressed_size,
                 uncompressed_size: raw_values.uncompressed_size,
-                file_name: name.into(),
+                file_name: normalized_name,
                 file_name_raw: Vec::new(), // Never used for saving
                 extra_field: aes_extra_field,
                 file_comment: String::new(),
@@ -850,6 +859,13 @@ impl<W: Write + io::Seek> ZipWriter<W> {
         let data_start = file.data_start.get_mut();
 
         if !self.writing_to_central_extra_field_only {
+            // Save current compression method to restore after writing extra data
+            let current_method = self.inner.current_compression().unwrap_or(CompressionMethod::Stored);
+            // Switch to Stored compression to ensure we can get_plain()
+            // This is safe because we're only writing extra data to header, not file content yet
+            if current_method != CompressionMethod::Stored {
+                self.inner.switch_to(CompressionMethod::Stored, None)?;
+            }
             let writer = self.inner.get_plain();
 
             // Append extra data to local file header and keep it for central file header.
@@ -866,9 +882,11 @@ impl<W: Write + io::Seek> ZipWriter<W> {
             writer.seek(io::SeekFrom::Start(file.header_start + 28))?;
             writer.write_u16::<LittleEndian>(extra_field_length)?;
             writer.seek(io::SeekFrom::Start(header_end))?;
-
-            self.inner
-                .switch_to(file.compression_method, file.compression_level)?;
+            
+            // Restore compression method for file data
+            if current_method != CompressionMethod::Stored {
+                self.inner.switch_to(file.compression_method, file.compression_level)?;
+            }
         }
 
         self.writing_to_extra_field = false;

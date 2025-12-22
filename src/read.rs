@@ -803,6 +803,74 @@ fn parse_extra_field(file: &mut ZipFileData) -> ZipResult<()> {
                     CompressionMethod::from_u16(compression_method)
                 };
             }
+            // Extended Timestamp (0x5455)
+            0x5455 => {
+                if len_left >= 1 {
+                    let flags = reader.read_u8()?;
+                    len_left -= 1;
+                    
+                    // Modification time (bit 0)
+                    if (flags & 0x01) != 0 && len_left >= 4 {
+                        let mod_time = reader.read_u32::<LittleEndian>()?;
+                        len_left -= 4;
+                        // Store in extra_field for later access if needed
+                        // For now, we keep the standard last_modified_time
+                    }
+                    // Access time (bit 1)
+                    if (flags & 0x02) != 0 && len_left >= 4 {
+                        let _access_time = reader.read_u32::<LittleEndian>()?;
+                        len_left -= 4;
+                    }
+                    // Creation time (bit 2)
+                    if (flags & 0x04) != 0 && len_left >= 4 {
+                        let _create_time = reader.read_u32::<LittleEndian>()?;
+                        len_left -= 4;
+                    }
+                }
+            }
+            // NTFS extra field (0x000A)
+            0x000A => {
+                if len_left >= 4 {
+                    let _reserved = reader.read_u32::<LittleEndian>()?;
+                    len_left -= 4;
+                    
+                    // NTFS has sub-tags
+                    while len_left >= 4 {
+                        let tag = reader.read_u16::<LittleEndian>()?;
+                        let tag_len = reader.read_u16::<LittleEndian>()?;
+                        len_left -= 4;
+                        
+                        if tag_len as i64 > len_left {
+                            break;
+                        }
+                        
+                        match tag {
+                            // NTFS timestamps (tag 0x0001)
+                            0x0001 => {
+                                if tag_len >= 24 {
+                                    let _mod_time = reader.read_u64::<LittleEndian>()?;
+                                    let _access_time = reader.read_u64::<LittleEndian>()?;
+                                    let _create_time = reader.read_u64::<LittleEndian>()?;
+                                    len_left -= 24;
+                                } else {
+                                    // Skip invalid tag
+                                    for _ in 0..tag_len {
+                                        reader.read_u8()?;
+                                        len_left -= 1;
+                                    }
+                                }
+                            }
+                            _ => {
+                                // Skip unknown tags
+                                for _ in 0..tag_len {
+                                    reader.read_u8()?;
+                                    len_left -= 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             _ => {
                 // Other fields are ignored
             }
