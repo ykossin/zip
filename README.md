@@ -2,6 +2,8 @@
 
 A library for reading and writing ZIP archives in Rust with WinZip AES encryption support.
 
+This is a fork of the original [zip-rs](https://github.com/zip-rs/zip) repository.
+
 ## Features
 
 - Reading and writing ZIP archives
