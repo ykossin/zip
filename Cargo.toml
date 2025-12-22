@@ -4,7 +4,7 @@ version = "0.6.6"
 authors = ["Mathijs van de Nes <git@mathijs.vd-nes.nl>", "Marli Frost <marli@frost.red>", "Ryan Levick <ryan.levick@gmail.com>"]
 license = "MIT"
 repository = "https://github.com/zip-rs/zip.git"
-keywords = ["zip", "archive"]
+keywords = ["zip", "archive", "rust", "zip-library", "zip-archive"]
 description = """
 Library for reading and writing ZIP archives in Rust with WinZip AES encryption support.
 """
