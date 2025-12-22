@@ -1,6 +1,6 @@
 # zip-rs - ZIP Archive Library for Rust
 
-A library for reading and writing ZIP archives in Rust with WinZip AES encryption support.
+Библиотека для работы с ZIP архивами на языке Rust. Поддерживает чтение и запись ZIP архивов с шифрованием WinZip AES.
 
 This is a fork of the original [zip-rs](https://github.com/zip-rs/zip) repository.
 
@@ -17,7 +17,9 @@ This is a fork of the original [zip-rs](https://github.com/zip-rs/zip) repositor
 - ZIP64 support for large files
 - Compatibility with system utilities (unzip, 7z, zip)
 
-## Installation
+## Установка / Installation
+
+Библиотека для работы с ZIP архивами на Rust. Добавьте в ваш `Cargo.toml`:
 
 Add to your `Cargo.toml`:
 
@@ -26,7 +28,11 @@ Add to your `Cargo.toml`:
 zip = { version = "0.6", features = ["aes-crypto"] }
 ```
 
-## Quick Start
+## Быстрый старт / Quick Start
+
+Примеры использования библиотеки для работы с ZIP архивами на Rust:
+
+Examples of using the ZIP archive library for Rust:
 
 ### Creating an archive without encryption
 
@@ -134,7 +140,11 @@ let options = FileOptions::default()
     .with_password_aes_vendor(b"password", AesMode::Aes256, AesVendorVersion::Ae1);
 ```
 
-## Usage Examples
+## Примеры использования / Usage Examples
+
+Примеры работы с ZIP архивами на Rust:
+
+Examples of working with ZIP archives in Rust:
 
 ### Creating an archive from a directory
 
@@ -171,7 +181,11 @@ Run tests:
 cargo test --features aes-crypto --test compatibility_tests
 ```
 
-## Security
+## Безопасность / Security
+
+Библиотека для ZIP на Rust обеспечивает безопасную работу с архивами:
+
+This Rust ZIP library provides secure archive handling:
 
 The WinZip AES implementation conforms to the specification and uses proven cryptographic libraries (PBKDF2, AES-CTR, HMAC-SHA1).
 
@@ -182,7 +196,11 @@ The WinZip AES implementation conforms to the specification and uses proven cryp
 - Path security with automatic normalization and protection against path traversal attacks
 - Automatic selection of AE-1 for larger files to provide additional CRC verification
 
-## API Documentation
+## API Документация / API Documentation
+
+Полная документация API библиотеки для ZIP на Rust доступна на:
+
+Full API documentation for the Rust ZIP library is available at:
 
 Full API documentation is available on [docs.rs](https://docs.rs/zip).
 
@@ -190,7 +208,11 @@ Full API documentation is available on [docs.rs](https://docs.rs/zip).
 
 MIT License
 
-## Development
+## Разработка / Development
+
+Разработка библиотеки для ZIP на Rust:
+
+Development of the Rust ZIP library:
 
 ### Running Tests
 
@@ -211,9 +233,11 @@ cargo test --features aes-crypto --test compatibility_tests
 cargo build --examples --features aes-crypto
 ```
 
-## Recent Improvements
+## Последние улучшения / Recent Improvements
 
-This fork includes several enhancements over the original zip-rs:
+Этот форк библиотеки для ZIP на Rust включает несколько улучшений по сравнению с оригинальным zip-rs:
+
+This fork of the Rust ZIP library includes several enhancements over the original zip-rs:
 
 - **Security improvements**: Zeroize integration for secure password/key cleanup, path traversal protection
 - **AE-1 support**: Full support for both AE-1 and AE-2 encryption specifications with automatic selection

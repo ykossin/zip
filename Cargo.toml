@@ -6,7 +6,7 @@ license = "MIT"
 repository = "https://github.com/zip-rs/zip.git"
 keywords = ["zip", "archive"]
 description = """
-Library to support the reading and writing of zip files.
+Library for reading and writing ZIP archives in Rust with WinZip AES encryption support.
 """
 edition = "2021"
 rust-version = "1.59.0"
