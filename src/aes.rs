@@ -10,6 +10,8 @@ use constant_time_eq::constant_time_eq;
 use hmac::{Hmac, Mac};
 use sha1::Sha1;
 use std::io::{self, Read, Write};
+#[cfg(feature = "zeroize")]
+use zeroize::{Zeroize, Zeroizing};
 
 #[cfg(feature = "getrandom")]
 use getrandom::getrandom;
@@ -88,10 +90,13 @@ impl<R: Read> AesReader<R> {
         // derive a key from the password and salt
         // the length depends on the aes key length
         let derived_key_len = 2 * key_length + PWD_VERIFY_LENGTH;
+        #[cfg(feature = "zeroize")]
+        let mut derived_key: Zeroizing<Vec<u8>> = Zeroizing::new(vec![0; derived_key_len]);
+        #[cfg(not(feature = "zeroize"))]
         let mut derived_key: Vec<u8> = vec![0; derived_key_len];
 
         // use PBKDF2 with HMAC-Sha1 to derive the key
-        pbkdf2::pbkdf2::<Hmac<Sha1>>(password, &salt, ITERATION_COUNT, &mut derived_key);
+        pbkdf2::pbkdf2::<Hmac<Sha1>>(password, &salt, ITERATION_COUNT, &mut *derived_key);
         let decrypt_key = &derived_key[0..key_length];
         let hmac_key = &derived_key[key_length..key_length * 2];
         let pwd_verify = &derived_key[derived_key_len - 2..];
@@ -200,6 +205,9 @@ pub struct AesWriter<W: Write> {
     aes_mode: AesMode,
     cipher: Box<dyn aes_ctr::AesCipher>,
     hmac: Hmac<Sha1>,
+    #[cfg(feature = "zeroize")]
+    salt: Zeroizing<Vec<u8>>,
+    #[cfg(not(feature = "zeroize"))]
     salt: Vec<u8>,
 }
 
@@ -227,8 +235,11 @@ impl<W: Write> AesWriter<W> {
 
         // Derive keys using PBKDF2
         let derived_key_len = 2 * key_length + PWD_VERIFY_LENGTH;
+        #[cfg(feature = "zeroize")]
+        let mut derived_key: Zeroizing<Vec<u8>> = Zeroizing::new(vec![0u8; derived_key_len]);
+        #[cfg(not(feature = "zeroize"))]
         let mut derived_key = vec![0u8; derived_key_len];
-        pbkdf2::pbkdf2::<Hmac<Sha1>>(password, &salt, ITERATION_COUNT, &mut derived_key);
+        pbkdf2::pbkdf2::<Hmac<Sha1>>(password, &salt, ITERATION_COUNT, &mut *derived_key);
         
         let decrypt_key = &derived_key[0..key_length];
         let hmac_key = &derived_key[key_length..key_length * 2];
@@ -241,6 +252,11 @@ impl<W: Write> AesWriter<W> {
         // Write salt and password verification value
         writer.write_all(&salt)?;
         writer.write_all(pwd_verify)?;
+
+        #[cfg(feature = "zeroize")]
+        let salt = Zeroizing::new(salt);
+        #[cfg(not(feature = "zeroize"))]
+        let salt = salt;
 
         let writer = Self {
             writer,
@@ -255,7 +271,7 @@ impl<W: Write> AesWriter<W> {
 
     /// Get the salt that was generated for this encryption.
     pub fn salt(&self) -> &[u8] {
-        &self.salt
+        &*self.salt
     }
 
     /// Finish writing and append the authentication code.
