@@ -104,7 +104,8 @@ fn aes_wrong_password() {
     
     // Try to read with wrong password
     let mut archive = ZipArchive::new(Cursor::new(&buf)).unwrap();
-    match archive.by_index_decrypt(0, WRONG_PASSWORD) {
+    let result = archive.by_index_decrypt(0, WRONG_PASSWORD);
+    match result {
         Ok(Err(_)) => {
             // Expected behavior - wrong password should return InvalidPassword
         }
@@ -234,9 +235,9 @@ fn aes_large_content() {
 #[test]
 fn aes_roundtrip_all_modes() {
     // Test all AES modes with different content
-    let test_cases = vec![
-        (AesMode::Aes128, b"Short content"),
-        (AesMode::Aes192, b"Medium length content for testing"),
+    let test_cases: Vec<(AesMode, &[u8])> = vec![
+        (AesMode::Aes128, b"Short content" as &[u8]),
+        (AesMode::Aes192, b"Medium length content for testing" as &[u8]),
         (AesMode::Aes256, LOREM_IPSUM),
     ];
     
