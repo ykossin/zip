@@ -10,6 +10,8 @@ use constant_time_eq::constant_time_eq;
 use hmac::{Hmac, Mac};
 use sha1::Sha1;
 use std::io::{self, Read, Write};
+#[cfg(feature = "getrandom")]
+use getrandom::getrandom;
 #[cfg(feature = "zeroize")]
 use zeroize::{Zeroize, Zeroizing};
 
@@ -221,7 +223,7 @@ impl<W: Write> AesWriter<W> {
         #[cfg(feature = "getrandom")]
         let mut salt = vec![0u8; salt_length];
         #[cfg(feature = "getrandom")]
-        getrandom::fill_bytes(&mut salt).map_err(|e| io::Error::new(
+        getrandom::getrandom(&mut salt).map_err(|e| io::Error::new(
             io::ErrorKind::Other,
             format!("Failed to generate random salt: {}", e),
         ))?;
