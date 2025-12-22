@@ -1,6 +1,6 @@
 # zip-rs - ZIP Archive Library for Rust
 
-Библиотека для работы с ZIP архивами на языке Rust. Поддерживает чтение и запись ZIP архивов с шифрованием WinZip AES.
+A library for reading and writing ZIP archives in Rust with WinZip AES encryption support.
 
 This is a fork of the original [zip-rs](https://github.com/zip-rs/zip) repository.
 
@@ -17,9 +17,7 @@ This is a fork of the original [zip-rs](https://github.com/zip-rs/zip) repositor
 - ZIP64 support for large files
 - Compatibility with system utilities (unzip, 7z, zip)
 
-## Установка / Installation
-
-Библиотека для работы с ZIP архивами на Rust. Добавьте в ваш `Cargo.toml`:
+## Installation
 
 Add to your `Cargo.toml`:
 
@@ -28,11 +26,7 @@ Add to your `Cargo.toml`:
 zip = { version = "0.6", features = ["aes-crypto"] }
 ```
 
-## Быстрый старт / Quick Start
-
-Примеры использования библиотеки для работы с ZIP архивами на Rust:
-
-Examples of using the ZIP archive library for Rust:
+## Quick Start
 
 ### Creating an archive without encryption
 
@@ -140,11 +134,7 @@ let options = FileOptions::default()
     .with_password_aes_vendor(b"password", AesMode::Aes256, AesVendorVersion::Ae1);
 ```
 
-## Примеры использования / Usage Examples
-
-Примеры работы с ZIP архивами на Rust:
-
-Examples of working with ZIP archives in Rust:
+## Usage Examples
 
 ### Creating an archive from a directory
 
@@ -181,9 +171,7 @@ Run tests:
 cargo test --features aes-crypto --test compatibility_tests
 ```
 
-## Безопасность / Security
-
-Библиотека для ZIP на Rust обеспечивает безопасную работу с архивами:
+## Security
 
 This Rust ZIP library provides secure archive handling:
 
@@ -196,9 +184,7 @@ The WinZip AES implementation conforms to the specification and uses proven cryp
 - Path security with automatic normalization and protection against path traversal attacks
 - Automatic selection of AE-1 for larger files to provide additional CRC verification
 
-## API Документация / API Documentation
-
-Полная документация API библиотеки для ZIP на Rust доступна на:
+## API Documentation
 
 Full API documentation for the Rust ZIP library is available at:
 
@@ -208,11 +194,7 @@ Full API documentation is available on [docs.rs](https://docs.rs/zip).
 
 MIT License
 
-## Разработка / Development
-
-Разработка библиотеки для ZIP на Rust:
-
-Development of the Rust ZIP library:
+## Development
 
 ### Running Tests
 
@@ -233,9 +215,7 @@ cargo test --features aes-crypto --test compatibility_tests
 cargo build --examples --features aes-crypto
 ```
 
-## Последние улучшения / Recent Improvements
-
-Этот форк библиотеки для ZIP на Rust включает несколько улучшений по сравнению с оригинальным zip-rs:
+## Recent Improvements
 
 This fork of the Rust ZIP library includes several enhancements over the original zip-rs:
 

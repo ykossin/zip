@@ -1,10 +1,3 @@
-//! Библиотека для работы с ZIP архивами на языке Rust.
-//! 
-//! ZIP - это формат, предназначенный для кроссплатформенного архивирования файлов.
-//! То есть, хранение коллекции файлов в едином потоке данных
-//! для упрощения обмена между компьютерами.
-//! Кроме того, ZIP может сжимать и шифровать файлы в своих архивах.
-//!
 //! A library for reading and writing ZIP archives in Rust.
 //! ZIP is a format designed for cross-platform file "archiving".
 //! That is, storing a collection of files in a single datastream
