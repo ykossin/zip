@@ -217,7 +217,7 @@ impl FileOptions {
 
     /// Set AES encryption with password.
     ///
-    /// This sets WinZip AES encryption (AE-2) with the specified AES mode.
+    /// This sets WinZip AES encryption (AE-2 by default) with the specified AES mode.
     /// The password is provided as a byte slice to support non-UTF8 passwords.
     ///
     /// # Example
@@ -239,6 +239,36 @@ impl FileOptions {
             password: password.to_vec(),
             mode: aes_mode,
             vendor_version: crate::types::AesVendorVersion::Ae2,
+        });
+        self
+    }
+
+    /// Set AES encryption with password and vendor version.
+    ///
+    /// This allows you to explicitly choose between AE-1 (with CRC check) and AE-2 (without CRC check).
+    /// AE-1 is recommended for larger files as it provides an extra CRC check.
+    /// AE-2 is used for smaller files to prevent CRC-based attacks.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # use zip::write::FileOptions;
+    /// # use zip::types::{AesMode, AesVendorVersion};
+    /// let options = FileOptions::default()
+    ///     .with_password_aes_vendor(b"mypassword", AesMode::Aes256, AesVendorVersion::Ae1);
+    /// ```
+    #[cfg(feature = "aes-crypto")]
+    #[must_use]
+    pub fn with_password_aes_vendor(
+        mut self,
+        password: &[u8],
+        aes_mode: crate::types::AesMode,
+        vendor_version: crate::types::AesVendorVersion,
+    ) -> FileOptions {
+        self.encrypt_with = Some(EncryptionInfo::Aes {
+            password: password.to_vec(),
+            mode: aes_mode,
+            vendor_version,
         });
         self
     }
