@@ -4,12 +4,12 @@ A library for reading and writing ZIP archives in Rust with WinZip AES encryptio
 
 ## Features
 
-- ✅ Reading and writing ZIP archives
-- ✅ Support for various compression methods (Deflate, Store, Bzip2, Zstd)
-- ✅ **WinZip AES encryption (AES-128, AES-192, AES-256)**
-- ✅ ZipCrypto encryption (deprecated, insecure)
-- ✅ ZIP64 support for large files
-- ✅ Compatibility with system utilities (unzip, 7z, zip)
+- Reading and writing ZIP archives
+- Support for various compression methods (Deflate, Store, Bzip2, Zstd)
+- WinZip AES encryption (AES-128, AES-192, AES-256)
+- ZipCrypto encryption (deprecated, insecure)
+- ZIP64 support for large files
+- Compatibility with system utilities (unzip, 7z, zip)
 
 ## Installation
 
@@ -132,18 +132,17 @@ cargo run --example extract_aes -- archive.zip password
 
 ## Compatibility
 
-### WinZip AES Support:
-- ✅ **Our library**: Full support for AES-128/192/256
-- ✅ **7-Zip (7z)**: Full support for WinZip AES
-- ❌ **Info-ZIP (zip/unzip)**: Do NOT support WinZip AES (only ZipCrypto)
+### WinZip AES Support
+
+Our library provides full support for AES-128/192/256. 7-Zip (7z) also fully supports WinZip AES and is compatible with our implementation. However, Info-ZIP (zip/unzip) does not support WinZip AES and only works with ZipCrypto.
 
 ### Compatibility Testing
 
 All compatibility tests are located in `tests/compatibility_tests.rs`:
 
-- ✅ Creating archives with our library → opening with unzip/7z
-- ✅ Creating archives with 7z → opening with our library
-- ✅ Roundtrip tests (creating → opening with our library)
+- Creating archives with our library and opening with unzip/7z
+- Creating archives with 7z and opening with our library
+- Roundtrip tests (creating and opening with our library)
 
 Run tests:
 ```bash
@@ -152,7 +151,7 @@ cargo test --features aes-crypto --test compatibility_tests
 
 ## Security
 
-⚠️ **Important**: The WinZip AES implementation conforms to the specification and uses proven cryptographic libraries (PBKDF2, AES-CTR, HMAC-SHA1).
+The WinZip AES implementation conforms to the specification and uses proven cryptographic libraries (PBKDF2, AES-CTR, HMAC-SHA1).
 
 - Uses PBKDF2-HMAC-SHA1 with 1000 iterations for key derivation
 - AES in CTR mode for encryption
