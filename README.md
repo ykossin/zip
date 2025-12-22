@@ -8,7 +8,11 @@ This is a fork of the original [zip-rs](https://github.com/zip-rs/zip) repositor
 
 - Reading and writing ZIP archives
 - Support for various compression methods (Deflate, Store, Bzip2, Zstd)
-- WinZip AES encryption (AES-128, AES-192, AES-256)
+- WinZip AES encryption (AES-128, AES-192, AES-256) with AE-1 and AE-2 support
+- Automatic AE-1/AE-2 selection based on file size for optimal security
+- Secure password handling with zeroize for memory cleanup
+- Path security and normalization (protection against path traversal attacks)
+- Extra fields support (Extended Timestamp, NTFS)
 - ZipCrypto encryption (deprecated, insecure)
 - ZIP64 support for large files
 - Compatibility with system utilities (unzip, 7z, zip)
@@ -114,6 +118,22 @@ let mut file = archive.by_name_decrypt("secret.txt", password)
 - `AesMode::Aes192` - AES-192
 - `AesMode::Aes256` - AES-256 (maximum security)
 
+### AE-1 vs AE-2
+
+The library supports both AE-1 and AE-2 encryption specifications:
+- **AE-1**: Includes CRC check, recommended for larger files (>8KB)
+- **AE-2**: No CRC check, used for smaller files to prevent CRC-based attacks
+
+By default, the library automatically selects AE-1 for files larger than 8KB and AE-2 for smaller files. You can also explicitly choose the vendor version:
+
+```rust
+use zip::{AesMode, AesVendorVersion};
+use zip::write::FileOptions;
+
+let options = FileOptions::default()
+    .with_password_aes_vendor(b"password", AesMode::Aes256, AesVendorVersion::Ae1);
+```
+
 ## Usage Examples
 
 ### Creating an archive from a directory
@@ -158,6 +178,9 @@ The WinZip AES implementation conforms to the specification and uses proven cryp
 - Uses PBKDF2-HMAC-SHA1 with 1000 iterations for key derivation
 - AES in CTR mode for encryption
 - HMAC-SHA1 for authentication (10 bytes auth code)
+- Secure memory handling with zeroize for password and key cleanup
+- Path security with automatic normalization and protection against path traversal attacks
+- Automatic selection of AE-1 for larger files to provide additional CRC verification
 
 ## API Documentation
 
@@ -188,8 +211,20 @@ cargo test --features aes-crypto --test compatibility_tests
 cargo build --examples --features aes-crypto
 ```
 
+## Recent Improvements
+
+This fork includes several enhancements over the original zip-rs:
+
+- **Security improvements**: Zeroize integration for secure password/key cleanup, path traversal protection
+- **AE-1 support**: Full support for both AE-1 and AE-2 encryption specifications with automatic selection
+- **Extra fields**: Support for Extended Timestamp and NTFS extra fields
+- **Updated dependencies**: Latest compatible versions of cryptographic libraries
+- **Enhanced testing**: Comprehensive test suite including security and compatibility tests
+
 ## Notes
 
 - WinZip AES encryption is only available when the `aes-crypto` feature is enabled
 - Random salt generation uses the `getrandom` crate
 - ZipCrypto support is maintained for backward compatibility but is not recommended for new projects
+- Paths are automatically normalized and validated for security
+- Files larger than 8KB automatically use AE-1 encryption for better security
