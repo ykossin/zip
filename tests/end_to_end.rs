@@ -98,10 +98,10 @@ fn write_test_archive(
         .compression_method(method)
         .unix_permissions(0o755);
 
-    zip.start_file("test/☃.txt", options)?;
+    zip.start_file("test/☃.txt", options.clone())?;
     zip.write_all(b"Hello, World!\n")?;
 
-    zip.start_file_with_extra_data("test_with_extra_data/🐢.txt", options)?;
+    zip.start_file_with_extra_data("test_with_extra_data/🐢.txt", options.clone())?;
     zip.write_u16::<LittleEndian>(0xbeef)?;
     zip.write_u16::<LittleEndian>(EXTRA_DATA.len() as u16)?;
     zip.write_all(EXTRA_DATA)?;
