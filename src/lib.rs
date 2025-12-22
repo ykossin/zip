@@ -38,6 +38,7 @@ mod aes_ctr;
 mod compression;
 mod cp437;
 mod crc32;
+mod path;
 pub mod read;
 pub mod result;
 mod spec;
