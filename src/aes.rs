@@ -13,8 +13,6 @@ use std::io::{self, Read, Write};
 #[cfg(feature = "zeroize")]
 use zeroize::{Zeroize, Zeroizing};
 
-#[cfg(feature = "getrandom")]
-use getrandom;
 
 /// The length of the password verifcation value in bytes
 const PWD_VERIFY_LENGTH: usize = 2;
@@ -223,7 +221,7 @@ impl<W: Write> AesWriter<W> {
         #[cfg(feature = "getrandom")]
         let mut salt = vec![0u8; salt_length];
         #[cfg(feature = "getrandom")]
-        getrandom::getrandom(&mut salt).map_err(|e| io::Error::new(
+        getrandom::fill_bytes(&mut salt).map_err(|e| io::Error::new(
             io::ErrorKind::Other,
             format!("Failed to generate random salt: {}", e),
         ))?;
