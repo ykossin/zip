@@ -18,7 +18,7 @@ bzip2 = { version = "0.4.3", optional = true }
 constant_time_eq = { version = "0.3.1", optional = true }
 crc32fast = "1.4"
 flate2 = { version = "1.1.1", default-features = false, optional = true }
-getrandom = { version = "0.2", optional = true }
+getrandom = { version = "0.4", optional = true }
 hmac = { version = "0.12", optional = true, features = ["reset"] }
 pbkdf2 = { version = "0.12", optional = true }
 sha1 = { version = "0.10", optional = true }
@@ -31,7 +31,7 @@ crossbeam-utils = "0.8.8"
 
 [dev-dependencies]
 bencher = "0.1.5"
-getrandom = "0.2"
+getrandom = "0.4"
 walkdir = "2.5"
 time = { version = "0.3.37", features = ["formatting", "macros"] }
 
